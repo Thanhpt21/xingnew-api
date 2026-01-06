@@ -1,0 +1,642 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+}
+
+model User {
+  id                    Int               @id @default(autoincrement())
+  name                  String
+  email                 String            @unique
+  password              String?
+  phone                 String?
+  gender                String?
+  avatar                String?
+  isActive              Boolean           @default(true)
+  type_account          String            @default("normal")
+  tag                   UserTag?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  resetToken            String?
+  resetTokenExpiry      DateTime?
+  
+  blogs                 Blog[]
+  carts                 Cart?
+  chatConversations     ChatConversation[]
+  orders                Order[]
+  Product               Product[]
+  ProductReview         ProductReview[]
+  shippingAddresses     ShippingAddress[]
+  userRoles             UserRole[]
+  pcbOrders             PcbOrder[]
+}
+
+model Role {
+  id              Int              @id @default(autoincrement())
+  name            String           @unique
+  description     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+}
+
+model Permission {
+  id              Int              @id @default(autoincrement())
+  name            String           @unique
+  description     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  rolePermissions RolePermission[]
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  role         Role       @relation(fields: [roleId], references: [id])
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId    Int
+  roleId    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  role      Role     @relation(fields: [roleId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@id([userId, roleId])
+}
+
+model Product {
+  id                Int                @id @default(autoincrement())
+  name              String
+  slug              String             @unique
+  description       String?
+  basePrice         Float
+  thumb             String?
+  images            Json?
+  status            ProductStatus      @default(ACTIVE)
+  isPublished       Boolean            @default(false)
+  isFeatured        Boolean            @default(false)
+  totalRatings      Float              @default(0)
+  totalReviews      Int                @default(0)
+  numberSold        Int                @default(0)
+  seoTitle          String?
+  seoDescription    String?
+  seoKeywords       String?
+  categoryId        Int?
+  brandId           Int?
+  createdById       Int?
+  weight            Float?
+  length            Float?
+  width             Float?
+  height            Float?
+  stock             Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  brand             Brand?             @relation(fields: [brandId], references: [id])
+  category          Category?          @relation(fields: [categoryId], references: [id])
+  createdBy         User?              @relation(fields: [createdById], references: [id])
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  attributes        ProductAttribute[]
+  reviews           ProductReview[]
+  variants          ProductVariant[]
+  promotionProducts PromotionProduct[] @relation("PromotionProduct_Product")
+  giftPromotionProducts PromotionProduct[] @relation("PromotionProduct_GiftProduct")
+}
+
+model ProductVariant {
+  id              Int                     @id @default(autoincrement())
+  productId       Int
+  sku             String                  @unique
+  barcode         String?                 @unique
+  priceDelta      Float
+  price           Float?
+  attrValues      Json?
+  thumb           String?
+  stock           Int                     @default(0)
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  product         Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attributeValues VariantAttributeValue[]
+}
+
+model Attribute {
+  id        Int                @id @default(autoincrement())
+  name      String
+  position  Int
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  values    AttributeValue[]
+  products  ProductAttribute[]
+}
+
+model AttributeValue {
+  id          Int                     @id @default(autoincrement())
+  attributeId Int
+  value       String
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  attribute   Attribute               @relation(fields: [attributeId], references: [id])
+  variants    VariantAttributeValue[]
+}
+
+model VariantAttributeValue {
+  variantId        Int
+  attributeValueId Int
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  attributeValue   AttributeValue @relation(fields: [attributeValueId], references: [id])
+  variant          ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@id([variantId, attributeValueId])
+}
+
+model ProductAttribute {
+  productId   Int
+  attributeId Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  attribute   Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, attributeId])
+}
+
+model ProductReview {
+  id          Int        @id @default(autoincrement())
+  productId   Int
+  userId      Int
+  rating      Int
+  orderId     Int?
+  orderItemId Int?
+  isPurchased Boolean    @default(true)
+  comment     String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  order       Order?     @relation(fields: [orderId], references: [id])
+  orderItem   OrderItem? @relation(fields: [orderItemId], references: [id])
+  product     Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id])
+}
+
+model Cart {
+  id        Int        @id @default(autoincrement())
+  userId    Int        @unique
+  status    CartStatus @default(ACTIVE)
+  total     Float?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  user      User       @relation(fields: [userId], references: [id])
+  items     CartItem[]
+}
+
+model CartItem {
+  id               Int            @id @default(autoincrement())
+  cartId           Int
+  productVariantId Int?
+  productId        Int?
+  quantity         Int
+  priceAtAdd       Float
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  cart             Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant          ProductVariant? @relation(fields: [productVariantId], references: [id])
+  product          Product?        @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productVariantId])
+  @@unique([cartId, productId])
+}
+
+model Category {
+  id             Int            @id @default(autoincrement())
+  parentId       Int?
+  name           String
+  slug           String         @unique
+  description    String?
+  thumb          String?
+  status         CategoryStatus @default(ACTIVE)
+  position       Int            @default(0)
+  seoTitle       String?
+  seoDescription String?
+  seoKeywords    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  parent         Category?      @relation("CategoryChildren", fields: [parentId], references: [id])
+  children       Category[]     @relation("CategoryChildren")
+  products       Product[]
+}
+
+model Brand {
+  id          Int         @id @default(autoincrement())
+  name        String
+  slug        String      @unique
+  description String?
+  thumb       String?
+  status      BrandStatus @default(ACTIVE)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  products    Product[]
+}
+
+
+model PaymentMethod {
+  id        Int       @id @default(autoincrement())
+  code      String    @unique
+  name      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  orders    Order[]
+  payments  Payment[]
+}
+
+model Payment {
+  id            Int           @id @default(autoincrement())
+  orderId       Int
+  methodId      Int
+  amount        Int
+  currency      String        @default("VND")
+  status        PaymentStatus @default(PENDING)
+  transactionId String?       @unique
+  providerData  Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  method        PaymentMethod @relation(fields: [methodId], references: [id])
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Blog {
+  id          Int      @id @default(autoincrement())
+  title       String
+  slug        String   @unique
+  description String
+  thumb       String?
+  content     Json
+  numberViews Int      @default(0)
+  isPublished Boolean  @default(false)
+  createdById Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdBy   User     @relation(fields: [createdById], references: [id])
+}
+
+model Contact {
+  id        Int           @id @default(autoincrement())
+  name      String
+  email     String
+  phone     String
+  message   String
+  status    ContactStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model Order {
+  id                Int             @id @default(autoincrement())
+  userId            Int
+  paymentMethodId   Int?
+  shippingAddressId Int?
+  totalAmount       Int
+  status            OrderStatus     @default(DRAFT)
+  paymentStatus     PaymentStatus   @default(PENDING)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  shippingFee       Float
+  deliveryMethod    DeliveryMethod  @default(STANDARD)
+  paymentMethod     PaymentMethod?  @relation(fields: [paymentMethodId], references: [id])
+  shippingAddress   ShippingAddress? @relation("OrderShippingAddress", fields: [shippingAddressId], references: [id])
+  user              User            @relation(fields: [userId], references: [id])
+  items             OrderItem[]
+  payments          Payment[]
+  reviews           ProductReview[]
+}
+
+model OrderItem {
+  id               Int             @id @default(autoincrement())
+  orderId          Int
+  productVariantId Int?
+  productId        Int?
+  quantity         Int
+  unitPrice        Int
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  giftProductId    Int?     
+  giftQuantity     Int?            @default(0)
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant?  @relation(fields: [productVariantId], references: [id])
+  product          Product?         @relation(fields: [productId], references: [id])
+
+  reviews          ProductReview[]
+
+  @@index([giftProductId])
+  @@index([productVariantId])
+  @@index([productId])
+}
+
+
+model ChatConversation {
+  id              Int                    @id @default(autoincrement())
+  userId          Int?
+  sessionId       String?
+  assignedAdminId Int?
+  status          ChatConversationStatus @default(ACTIVE)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  user            User?                  @relation(fields: [userId], references: [id])
+  messages        ChatMessage[]
+
+  @@index([sessionId])
+  @@index([userId])
+  @@index([assignedAdminId])
+}
+
+model ChatMessage {
+  id             Int              @id @default(autoincrement())
+  conversationId Int?
+  senderId       Int?
+  senderType     SenderType
+  message        String
+  metadata       Json?
+  sessionId      String?
+  isRead         Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  conversation   ChatConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([createdAt])
+  @@index([sessionId])
+}
+
+model ShippingAddress {
+  id            Int      @id @default(autoincrement())
+  userId        Int?
+  name          String
+  phone         String
+  address       String
+  note          String?
+  province_id   Int
+  province      String
+  district_id   Int
+  district      String
+  ward_id       Int
+  ward          String
+  province_name String?
+  district_name String?
+  ward_name     String?
+  is_default    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  orders        Order[]  @relation("OrderShippingAddress")
+  user          User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([is_default])
+}
+
+model Promotion {
+  id          Int              @id @default(autoincrement())
+  name        String           @db.VarChar(255)
+  description String?
+  isFlashSale Boolean?         @default(false)
+  startTime   DateTime         @db.Timestamp(6)
+  endTime     DateTime         @db.Timestamp(6)
+  repeatCount Int?             @default(1)
+  status      PromotionStatus? @default(DRAFT)
+  createdAt   DateTime?        @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime?        @default(now()) @db.Timestamp(6)
+
+  promotionProducts PromotionProduct[]
+}
+
+model PromotionProduct {
+  id            Int          @id @default(autoincrement())
+  promotionId   Int
+  productId     Int
+  discountType  DiscountType
+  discountValue Float
+  giftProductId Int?
+  giftQuantity  Int?         @default(0)
+  saleQuantity  Int?         @default(0)
+  createdAt     DateTime?    @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime?    @default(now()) @db.Timestamp(6)
+
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  product     Product   @relation("PromotionProduct_Product", fields: [productId], references: [id], onDelete: Cascade)
+  giftProduct Product?  @relation("PromotionProduct_GiftProduct", fields: [giftProductId], references: [id])
+}
+
+model Config {
+  id            Int      @id @default(autoincrement())
+  name          String?
+  email         String?
+  mobile        String?
+  address       String?
+  googlemap     String?
+  facebook      String?
+  zalo          String?
+  instagram     String?
+  tiktok        String?
+  youtube       String?
+  x             String?
+  linkedin      String?
+  logo          String?
+  banner        Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  showAddress   Boolean  @default(true)
+  showEmail     Boolean  @default(true)
+  showFacebook  Boolean  @default(true)
+  showGooglemap Boolean  @default(false)
+  showInstagram Boolean  @default(false)
+  showLinkedin  Boolean  @default(false)
+  showMobile    Boolean  @default(true)
+  showTiktok    Boolean  @default(false)
+  showX         Boolean  @default(false)
+  showYoutube   Boolean  @default(false)
+  showZalo      Boolean  @default(false)
+
+  VNP_TMN_CODE  String?
+  VNP_SECRET    String?
+  VNP_API_URL   String?
+
+  EMAIL_USER    String?
+  EMAIL_PASS    String?
+  EMAIL_FROM    String?
+}
+
+model PcbOrder {
+  id                Int         @id @default(autoincrement())
+  pcbOrderId        String      @unique
+  pcbOrderType      String      // 'pcb', 'assembly', 'stencil'
+  orderDate         DateTime    @default(now())
+  
+  userId            Int?
+  user              User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  // Thông tin giá (luôn có)
+  quantity          Int
+  unitPrice         Int
+  totalPrice        Int
+  fastDelivery      Boolean     @default(false)
+  fastDeliveryFee   Int
+  finalTotal        Int
+  
+  // Thông tin kích thước (luôn có)
+  boardWidth        Float
+  boardHeight       Float
+  totalArea         Float       // m²
+  
+  // Thông tin file (luôn có)
+  gerberFileName    String?
+  gerberFileSize    Int?
+  gerberFileType    String?
+  gerberFileUrl     String?     // URL đến file trên server
+  
+  // Thông tin chi tiết theo từng loại (lưu dạng JSON)
+  pcbDetails        Json?       // Dữ liệu cho PCB
+  assemblyDetails   Json?       // Dữ liệu cho Assembly
+  stencilDetails    Json?       // Dữ liệu cho Stencil
+  
+  // Ghi chú
+  notes             String?
+  
+  // Trạng thái
+  status            PcbOrderStatus     @default(NEW)
+  paymentStatus     PcbPaymentStatus   @default(PENDING)
+  
+  // Thời gian
+  estimatedCompleteDate DateTime?      // Ngày dự kiến hoàn thành
+  actualCompleteDate   DateTime?       // Ngày thực tế hoàn thành
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@index([pcbOrderId])
+  @@index([pcbOrderType])
+  @@index([status])
+  @@index([createdAt])
+  @@index([userId])
+}
+
+enum PcbOrderStatus {
+  NEW               // Đơn mới
+  QUOTATION_SENT    // Đã gửi báo giá
+  CONFIRMED         // Khách đã xác nhận
+  IN_PRODUCTION     // Đang sản xuất
+  QUALITY_CHECK     // Kiểm tra chất lượng
+  READY_FOR_SHIP    // Sẵn sàng giao hàng
+  SHIPPED           // Đã gửi hàng
+  DELIVERED         // Đã giao hàng
+  COMPLETED         // Hoàn thành
+  CANCELLED         // Đã hủy
+  ON_HOLD           // Tạm dừng
+}
+
+enum PcbPaymentStatus {
+  PENDING           // Chờ thanh toán
+  DEPOSIT_PAID      // Đã đặt cọc
+  FULLY_PAID        // Đã thanh toán đủ
+  REFUNDED          // Đã hoàn tiền
+  PAYMENT_FAILED    // Thanh toán thất bại
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum PromotionStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  ENDED
+}
+
+enum ChatConversationStatus {
+  ACTIVE
+  CLOSED
+  ARCHIVED
+}
+
+enum ContactStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum SenderType {
+  USER
+  GUEST
+  BOT
+  ADMIN
+}
+
+enum DeliveryMethod {
+  STANDARD
+  XTEAM
+}
+
+enum UserTag {
+  POTENTIAL      // Tiềm năng
+  VIP            // VIP  
+  SPAM           // Spam
+  NEW_CUSTOMER   // Khách mới
+  NEED_CARE      // Cần quan tâm
+}
+
+enum OrderStatus {
+  DRAFT
+  PAID_PENDING
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+  DRAFT
+  OUT_OF_STOCK
+  DELETED
+}
+
+enum CartStatus {
+  ACTIVE
+  CHECKOUT
+  ABANDONED
+}
+
+enum CategoryStatus {
+  ACTIVE
+  INACTIVE
+  DELETED
+}
+
+enum BrandStatus {
+  ACTIVE
+  INACTIVE
+  DELETED
+}
