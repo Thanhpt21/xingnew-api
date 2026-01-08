@@ -1,9 +1,10 @@
 import { 
   Controller, Get, Post, Put, Delete, Body, Param, 
   ParseIntPipe, UseGuards, Query, UseInterceptors, 
-  UploadedFile 
+  UploadedFile
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { CurrentUser as CU } from 'src/common/decorators/current-user.decorator';
 import { BlogService } from './blog.service';
 import { CreateBlogDto } from './dto/create-blog.dto';
 import { UpdateBlogDto } from './dto/update-blog.dto';
@@ -23,7 +24,10 @@ export class BlogController {
   async create(
     @Body() dto: CreateBlogDto,
     @UploadedFile() file?: Express.Multer.File,
+    @CU('id') userId?: number,
   ) {
+    // ensure createdById exists (use authenticated user if missing)
+    dto.createdById = dto.createdById ?? userId;
     return this.blogService.create(dto, file);
   }
 

@@ -12,6 +12,10 @@ export class CreateProductVariantDto {
   @IsOptional()
   priceDelta?: number;
 
+  @IsNumber()
+  @IsOptional()
+  stock?: number;
+
   @IsObject()
   attrValues: Record<string, string>; // { Color: 'Red', Size: 'M' }
 

@@ -43,41 +43,37 @@ export class UploadService {
   }
 
   // Hàm xóa file từ Cloudinary
-  async deleteLocalImage(imageUrl: string): Promise<void> {
-    if (!imageUrl) {
+async deleteLocalImage(imageUrl: string): Promise<void> {
+  if (!imageUrl || !imageUrl.includes('cloudinary.com')) {
+    return;
+  }
+
+  try {
+    // Extract public_id từ URL
+    const urlParts = imageUrl.split('/');
+    const uploadIndex = urlParts.indexOf('upload');
+    
+    if (uploadIndex === -1 || uploadIndex >= urlParts.length - 1) {
       return;
     }
 
-    try {
-      // Trích xuất public_id từ URL Cloudinary
-      // URL format: https://res.cloudinary.com/{cloud_name}/image/upload/{public_id}
-      const urlParts = imageUrl.split('/');
-      const uploadIndex = urlParts.indexOf('upload');
+    // Lấy phần sau 'upload'
+    let publicId = urlParts.slice(uploadIndex + 1).join('/');
+    
+    // Loại bỏ version (v\d+/)
+    publicId = publicId.replace(/^v\d+\//, '');
+    
+    // Loại bỏ extension
+    publicId = publicId.replace(/\.[^/.]+$/, '');
+    
+    if (!publicId) return;
 
-      if (uploadIndex === -1 || uploadIndex === urlParts.length - 1) {
-        console.warn('⚠️ Không thể xác định public_id từ URL:', imageUrl);
-        return;
-      }
-
-      // Lấy phần còn lại của URL sau 'upload/' và loại bỏ extension
-      const remainingPath = urlParts.slice(uploadIndex + 1).join('/');
-      const publicId = remainingPath.replace(/\.[^.]*$/, ''); // Loại bỏ extension
-
-      if (!publicId) {
-        console.warn('⚠️ public_id trống');
-        return;
-      }
-
-      const result = await cloudinary.uploader.destroy(publicId);
-
-      if (result.result === 'ok') {
-        console.log('✅ Xóa file thành công:', publicId);
-      } else {
-        console.warn('⚠️ Không thể xóa file (có thể đã xóa):', publicId);
-      }
-    } catch (error) {
-      console.error('❌ Lỗi khi xóa ảnh:', error.message);
-      // Không throw để không làm gián đoạn việc update
-    }
+    // Xóa từ Cloudinary
+    await cloudinary.uploader.destroy(publicId, { invalidate: true });
+    
+  } catch (error) {
+    // Silent fail - không làm gián đoạn flow chính
+    console.error('Cloudinary delete error:', error.message);
   }
+}
 }

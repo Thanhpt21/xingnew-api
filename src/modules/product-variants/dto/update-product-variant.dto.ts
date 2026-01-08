@@ -11,6 +11,10 @@ export class UpdateProductVariantDto {
   priceDelta?: number;
 
   @IsOptional()
+  @IsNumber()
+  stock?: number;
+
+  @IsOptional()
   @IsObject()
   attrValues?: Record<string, string>;
 

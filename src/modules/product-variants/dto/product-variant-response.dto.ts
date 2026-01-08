@@ -1,3 +1,4 @@
+// src/modules/product-variants/dto/product-variant-response.dto.ts
 import { JsonValue } from "@prisma/client/runtime/library";
 
 export class ProductVariantResponseDto {
@@ -6,6 +7,7 @@ export class ProductVariantResponseDto {
   sku: string;
   barcode?: string | null;  
   priceDelta: number;
+  stock: number;
   attrValues: Record<string, string>;
   thumb?: string | null;
   createdAt: Date;
@@ -17,8 +19,9 @@ export class ProductVariantResponseDto {
     sku: string;
     barcode?: string | null;   
     priceDelta: number;
+    stock: number;
     attrValues: JsonValue;
-      thumb?: string | null;
+    thumb?: string | null;
     createdAt: Date;
     updatedAt: Date;
   }) {
@@ -27,10 +30,10 @@ export class ProductVariantResponseDto {
     this.sku = variant.sku;
     this.barcode = variant.barcode ?? null;  
     this.priceDelta = variant.priceDelta;
+    this.stock = variant.stock;
     this.createdAt = variant.createdAt;
     this.updatedAt = variant.updatedAt;
     this.thumb = variant.thumb ?? null;
-    // ép kiểu, nếu null thì thành object rỗng
     this.attrValues = (variant.attrValues as Record<string, string>) ?? {};
   }
 }

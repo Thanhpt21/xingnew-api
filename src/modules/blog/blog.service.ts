@@ -36,9 +36,7 @@ async create(dto: CreateBlogDto, file?: Express.Multer.File) {
       thumb: thumbUrl,
       content: dto.content,
       isPublished: isPublished,
-      createdById: dto.createdById, // ← THÊM DÒNG NÀY
-      // Hoặc nếu lấy từ user đang login:
-      // createdById: currentUserId,
+      createdById: dto.createdById,
     },
     include: {
       createdBy: {

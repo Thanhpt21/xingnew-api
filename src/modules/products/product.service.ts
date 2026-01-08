@@ -552,59 +552,59 @@ async getProducts(
 /**
  * Helper function để lấy thông tin active filters
  */
-private async getActiveFiltersInfo(queryParams?: Record<string, any>) {
-  const activeFilters: any[] = [];
+  private async getActiveFiltersInfo(queryParams?: Record<string, any>) {
+    const activeFilters: any[] = [];
 
-  if (!queryParams) return activeFilters;
+    if (!queryParams) return activeFilters;
 
-  // Xử lý attribute filters
-  const attributeFilters: Array<{attributeId: number, valueId: number}> = [];
-  
-  for (const [key, value] of Object.entries(queryParams)) {
-    if (key.startsWith('attr_')) {
-      const attributeId = parseInt(key.replace('attr_', ''));
-      
-      if (!isNaN(attributeId)) {
-        const valueIds = Array.isArray(value) 
-          ? value.map(v => parseInt(v.toString()))
-          : [parseInt(value.toString())];
+    // Xử lý attribute filters
+    const attributeFilters: Array<{attributeId: number, valueId: number}> = [];
+    
+    for (const [key, value] of Object.entries(queryParams)) {
+      if (key.startsWith('attr_')) {
+        const attributeId = parseInt(key.replace('attr_', ''));
         
-        valueIds.forEach(valueId => {
-          if (!isNaN(valueId)) {
-            attributeFilters.push({ attributeId, valueId });
-          }
+        if (!isNaN(attributeId)) {
+          const valueIds = Array.isArray(value) 
+            ? value.map(v => parseInt(v.toString()))
+            : [parseInt(value.toString())];
+          
+          valueIds.forEach(valueId => {
+            if (!isNaN(valueId)) {
+              attributeFilters.push({ attributeId, valueId });
+            }
+          });
+        }
+      }
+    }
+
+    // Lấy thông tin chi tiết của các filters
+    for (const filter of attributeFilters) {
+      const attribute = await this.prisma.attribute.findUnique({
+        where: { id: filter.attributeId },
+        select: { id: true, name: true }
+      });
+      
+      const value = await this.prisma.attributeValue.findUnique({
+        where: { id: filter.valueId },
+        select: { id: true, value: true }
+      });
+      
+      if (attribute && value) {
+        activeFilters.push({
+          type: 'attribute',
+          attributeId: attribute.id,
+          attributeName: attribute.name,
+          valueId: value.id,
+          valueName: value.value,
+          displayText: `${attribute.name}: ${value.value}`,
+          removeKey: `attr_${attribute.id}`
         });
       }
     }
-  }
 
-  // Lấy thông tin chi tiết của các filters
-  for (const filter of attributeFilters) {
-    const attribute = await this.prisma.attribute.findUnique({
-      where: { id: filter.attributeId },
-      select: { id: true, name: true }
-    });
-    
-    const value = await this.prisma.attributeValue.findUnique({
-      where: { id: filter.valueId },
-      select: { id: true, value: true }
-    });
-    
-    if (attribute && value) {
-      activeFilters.push({
-        type: 'attribute',
-        attributeId: attribute.id,
-        attributeName: attribute.name,
-        valueId: value.id,
-        valueName: value.value,
-        displayText: `${attribute.name}: ${value.value}`,
-        removeKey: `attr_${attribute.id}`
-      });
-    }
+    return activeFilters;
   }
-
-  return activeFilters;
-}
   async getProductById(id: number) {
     const product = await this.prisma.product.findFirst({
       where: { id },
@@ -651,143 +651,185 @@ private async getActiveFiltersInfo(queryParams?: Record<string, any>) {
     };
   }
 
-async updateProduct(
-  id: number,
-  dto: UpdateProductDto,
-  thumb?: Express.Multer.File,
-  images?: Express.Multer.File[]
-) {
-  // 1. Kiểm tra sản phẩm tồn tại
-  const product = await this.prisma.product.findFirst({
-    where: { id },
-  });
-
-  if (!product) {
-    return { success: false, message: 'Sản phẩm không tồn tại' };
-  }
-
-  // 2. Kiểm tra trùng tên/slug (nếu có thay đổi)
-  if (dto.name || dto.slug) {
-    const whereCondition: any = {
-      id: { not: id },
-    };
-
-    if (dto.name && dto.slug) {
-      whereCondition.OR = [{ name: dto.name }, { slug: dto.slug }];
-    } else if (dto.name) {
-      whereCondition.name = dto.name;
-    } else if (dto.slug) {
-      whereCondition.slug = dto.slug;
-    }
-
-    const existing = await this.prisma.product.findFirst({
-      where: whereCondition,
-    });
-
-    if (existing) {
-      return {
-        success: false,
-        message: `${existing.name === dto.name ? 'Tên' : 'Slug'} sản phẩm đã tồn tại`,
-      };
-    }
-  }
-
-  // 3. Upload files mới
-  let thumbUrl = product.thumb;
-  let imagesUrls: string[] = ValidationHelper.parseArray(product.images) || [];
-
-  if (thumb) {
-    thumbUrl = await this.uploadService.uploadLocalImage(thumb);
-  }
-
-  if (images?.length) {
-    imagesUrls = await Promise.all(
-      images.map((file) => this.uploadService.uploadLocalImage(file))
-    );
-  }
-
-  // 4. Chuẩn bị data để update
-  const updateData: Prisma.ProductUpdateInput = {
-    name: dto.name ?? product.name,
-    slug: dto.slug ?? product.slug,
-    description: dto.description ?? product.description,
-    basePrice: dto.basePrice !== undefined ? (ValidationHelper.parseNumber(dto.basePrice) ?? product.basePrice) : product.basePrice,
-    thumb: thumbUrl,
-    images: imagesUrls.length ? imagesUrls : Prisma.JsonNull,
-    status: dto.status ?? product.status,
-    isPublished: dto.isPublished !== undefined ? ValidationHelper.parseBoolean(dto.isPublished) : product.isPublished,
-    isFeatured: dto.isFeatured !== undefined ? ValidationHelper.parseBoolean(dto.isFeatured) : product.isFeatured,
-    seoTitle: dto.seoTitle ?? product.seoTitle,
-    seoDescription: dto.seoDescription ?? product.seoDescription,
-    seoKeywords: dto.seoKeywords ?? product.seoKeywords,
-    weight: dto.weight !== undefined ? ValidationHelper.parseNumber(dto.weight) : product.weight,
-    length: dto.length !== undefined ? ValidationHelper.parseNumber(dto.length) : product.length,
-    width: dto.width !== undefined ? ValidationHelper.parseNumber(dto.width) : product.width,
-    height: dto.height !== undefined ? ValidationHelper.parseNumber(dto.height) : product.height,
-  };
-
-  // Xử lý category
-  if (dto.categoryId !== undefined) {
-    const categoryId = ValidationHelper.parseInt(dto.categoryId);
-    if (categoryId === null || categoryId === undefined) {
-      // Nếu categoryId là null hoặc không hợp lệ, disconnect
-      updateData.category = { disconnect: true };
-    } else {
-      updateData.category = { connect: { id: categoryId } };
-    }
-  }
-
-  // Xử lý brand
-  if (dto.brandId !== undefined) {
-    const brandId = ValidationHelper.parseInt(dto.brandId);
-    if (brandId === null || brandId === undefined) {
-      // Nếu brandId là null hoặc không hợp lệ, disconnect
-      updateData.brand = { disconnect: true };
-    } else {
-      updateData.brand = { connect: { id: brandId } };
-    }
-  }
-
-  // Xử lý stock riêng vì có thể null
-  if (dto.stock !== undefined) {
-    const parsedStock = ValidationHelper.parseInt(dto.stock);
-    updateData.stock = parsedStock !== null ? parsedStock : product.stock;
-  }
-
-  // 5. Cập nhật sản phẩm
-  const updated = await this.prisma.product.update({
-    where: { id },
-    data: updateData,
-    include: {
-      category: true,
-      brand: true,
-    }
-  });
-
-  return {
-    success: true,
-    message: 'Cập nhật sản phẩm thành công',
-    data: new ProductResponseDto(updated),
-  };
-}
-
-  async deleteProduct(id: number) {
+  async updateProduct(
+    id: number,
+    dto: UpdateProductDto,
+    thumb?: Express.Multer.File,
+    images?: Express.Multer.File[]
+  ) {
+    // 1. Kiểm tra sản phẩm tồn tại
     const product = await this.prisma.product.findFirst({
       where: { id },
     });
-    
+
     if (!product) {
       return { success: false, message: 'Sản phẩm không tồn tại' };
     }
 
+    // 2. Kiểm tra trùng tên/slug (nếu có thay đổi)
+    if (dto.name || dto.slug) {
+      const whereCondition: any = {
+        id: { not: id },
+      };
+
+      if (dto.name && dto.slug) {
+        whereCondition.OR = [{ name: dto.name }, { slug: dto.slug }];
+      } else if (dto.name) {
+        whereCondition.name = dto.name;
+      } else if (dto.slug) {
+        whereCondition.slug = dto.slug;
+      }
+
+      const existing = await this.prisma.product.findFirst({
+        where: whereCondition,
+      });
+
+      if (existing) {
+        return {
+          success: false,
+          message: `${existing.name === dto.name ? 'Tên' : 'Slug'} sản phẩm đã tồn tại`,
+        };
+      }
+    }
+
+  // 3. XỬ LÝ XÓA ẢNH CŨ TRƯỚC KHI UPLOAD ẢNH MỚI
+    let thumbUrl = product.thumb;
+    let imagesUrls: string[] = ValidationHelper.parseArray(product.images) || [];
+
+    // Nếu có upload thumb mới → xóa thumb cũ trước
+    if (thumb && product.thumb) {
+      await this.uploadService.deleteLocalImage(product.thumb);
+    }
+
+    // Nếu có upload images mới → xóa tất cả ảnh cũ trong images trước
+    if (images?.length && imagesUrls.length > 0) {
+      await Promise.all(
+        imagesUrls.map(url => this.uploadService.deleteLocalImage(url))
+      );
+    }
+
+    // 4. Upload ảnh mới (nếu có)
+    if (thumb) {
+      thumbUrl = await this.uploadService.uploadLocalImage(thumb);
+    }
+
+    if (images?.length) {
+      imagesUrls = await Promise.all(
+        images.map((file) => this.uploadService.uploadLocalImage(file))
+      );
+    }
+
+    // 4. Chuẩn bị data để update
+    const updateData: Prisma.ProductUpdateInput = {
+      name: dto.name ?? product.name,
+      slug: dto.slug ?? product.slug,
+      description: dto.description ?? product.description,
+      basePrice: dto.basePrice !== undefined ? (ValidationHelper.parseNumber(dto.basePrice) ?? product.basePrice) : product.basePrice,
+      thumb: thumbUrl,
+      images: imagesUrls.length ? imagesUrls : Prisma.JsonNull,
+      status: dto.status ?? product.status,
+      isPublished: dto.isPublished !== undefined ? ValidationHelper.parseBoolean(dto.isPublished) : product.isPublished,
+      isFeatured: dto.isFeatured !== undefined ? ValidationHelper.parseBoolean(dto.isFeatured) : product.isFeatured,
+      seoTitle: dto.seoTitle ?? product.seoTitle,
+      seoDescription: dto.seoDescription ?? product.seoDescription,
+      seoKeywords: dto.seoKeywords ?? product.seoKeywords,
+      weight: dto.weight !== undefined ? ValidationHelper.parseNumber(dto.weight) : product.weight,
+      length: dto.length !== undefined ? ValidationHelper.parseNumber(dto.length) : product.length,
+      width: dto.width !== undefined ? ValidationHelper.parseNumber(dto.width) : product.width,
+      height: dto.height !== undefined ? ValidationHelper.parseNumber(dto.height) : product.height,
+    };
+
+    // Xử lý category
+    if (dto.categoryId !== undefined) {
+      const categoryId = ValidationHelper.parseInt(dto.categoryId);
+      if (categoryId === null || categoryId === undefined) {
+        // Nếu categoryId là null hoặc không hợp lệ, disconnect
+        updateData.category = { disconnect: true };
+      } else {
+        updateData.category = { connect: { id: categoryId } };
+      }
+    }
+
+    // Xử lý brand
+    if (dto.brandId !== undefined) {
+      const brandId = ValidationHelper.parseInt(dto.brandId);
+      if (brandId === null || brandId === undefined) {
+        // Nếu brandId là null hoặc không hợp lệ, disconnect
+        updateData.brand = { disconnect: true };
+      } else {
+        updateData.brand = { connect: { id: brandId } };
+      }
+    }
+
+    // Xử lý stock riêng vì có thể null
+    if (dto.stock !== undefined) {
+      const parsedStock = ValidationHelper.parseInt(dto.stock);
+      updateData.stock = parsedStock !== null ? parsedStock : product.stock;
+    }
+
+    // 5. Cập nhật sản phẩm
+    const updated = await this.prisma.product.update({
+      where: { id },
+      data: updateData,
+      include: {
+        category: true,
+        brand: true,
+      }
+    });
+
+    return {
+      success: true,
+      message: 'Cập nhật sản phẩm thành công',
+      data: new ProductResponseDto(updated),
+    };
+  }
+
+  async deleteProduct(id: number) {
+    const product = await this.prisma.product.findFirst({
+      where: { id },
+      select: {
+        thumb: true,
+        images: true,
+      },
+    });
+
+    if (!product) {
+      return { success: false, message: 'Sản phẩm không tồn tại' };
+    }
+
+    // 1. Xóa tất cả ảnh trên Cloudinary (thumb + images)
+    const deletePromises: Promise<void>[] = [];
+
+    // Xóa thumb nếu có
+    if (product.thumb) {
+      deletePromises.push(this.uploadService.deleteLocalImage(product.thumb));
+    }
+
+    // Xóa mảng images nếu có
+    const imagesUrls: string[] = ValidationHelper.parseArray(product.images) || [];
+    if (imagesUrls.length > 0) {
+      imagesUrls.forEach(url => {
+        deletePromises.push(this.uploadService.deleteLocalImage(url));
+      });
+    }
+
+    // Thực hiện xóa ảnh song song (không cần await ngay, nhưng tốt nhất nên await để đảm bảo)
+    try {
+      await Promise.all(deletePromises);
+      console.log(`Đã xóa ${deletePromises.length} ảnh trên Cloudinary của sản phẩm ID: ${id}`);
+    } catch (error) {
+      console.warn('Một số ảnh có thể không xóa được trên Cloudinary:', error);
+      // Không throw error để vẫn tiếp tục xóa sản phẩm trong DB
+    }
+
+    // 2. Xóa sản phẩm trong database
     await this.prisma.product.delete({ where: { id } });
 
     return {
       success: true,
-      message: 'Xóa sản phẩm thành công',
+      message: 'Xóa sản phẩm và ảnh liên quan thành công',
     };
   }
-
   async getAllProducts() {
     try {
       const products = await this.prisma.product.findMany({
